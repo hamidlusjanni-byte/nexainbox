@@ -1,0 +1,306 @@
+{
+  "entities": {
+    "Business": {
+      "title": "Business",
+      "description": "A tenant business account provisioned exclusively by Super Admin with omnichannel settings, subscription plan, and usage limits.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "ownerEmail": { "type": "string", "format": "email", "maxLength": 160, "pattern": "^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$" },
+        "ownerName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "planName": { "type": "string", "enum": ["Baze", "Pro", "Ndërmarrje"] },
+        "subscriptionStatus": { "type": "string", "enum": ["active", "trial", "paused", "expired"] },
+        "monthlyPriceEur": { "type": "number" },
+        "orderLimit": { "type": "number" },
+        "ordersUsed": { "type": "number" },
+        "aiRequestLimit": { "type": "number" },
+        "aiRequestsUsed": { "type": "number" },
+        "aiTokenLimit": { "type": "number" },
+        "aiTokensUsed": { "type": "number" },
+        "expiresAt": { "type": "string", "maxLength": 40 },
+        "ollamaModel": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9._:/\\-]+$" },
+        "autoDetectEnabled": { "type": "boolean" },
+        "facebookEnabled": { "type": "boolean" },
+        "instagramEnabled": { "type": "boolean" },
+        "whatsappEnabled": { "type": "boolean" },
+        "facebookPageName": { "type": "string", "maxLength": 120 },
+        "facebookPageId": { "type": "string", "maxLength": 80 },
+        "instagramHandle": { "type": "string", "maxLength": 120 },
+        "instagramAccountId": { "type": "string", "maxLength": 80 },
+        "whatsappNumber": { "type": "string", "maxLength": 40 },
+        "whatsappPhoneNumberId": { "type": "string", "maxLength": 80 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "name",
+        "ownerEmail",
+        "ownerName",
+        "planName",
+        "subscriptionStatus",
+        "monthlyPriceEur",
+        "orderLimit",
+        "ordersUsed",
+        "aiRequestLimit",
+        "aiRequestsUsed",
+        "aiTokenLimit",
+        "aiTokensUsed",
+        "expiresAt",
+        "ollamaModel",
+        "autoDetectEnabled",
+        "facebookEnabled",
+        "instagramEnabled",
+        "whatsappEnabled",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "A unified omnichannel conversation thread belonging to a business.",
+      "type": "object",
+      "properties": {
+        "businessId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "channel": { "type": "string", "enum": ["facebook", "instagram", "whatsapp"] },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "customerHandle": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "lastMessage": { "type": "string", "maxLength": 500 },
+        "unreadCount": { "type": "number" },
+        "status": { "type": "string", "enum": ["open", "ordered", "closed"] },
+        "hasDetectedOrder": { "type": "boolean" },
+        "lastMessageAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "businessId",
+        "channel",
+        "customerName",
+        "customerHandle",
+        "lastMessage",
+        "unreadCount",
+        "status",
+        "hasDetectedOrder",
+        "lastMessageAt",
+        "createdAt"
+      ]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "An inbound or outbound message within a conversation thread.",
+      "type": "object",
+      "properties": {
+        "conversationId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "businessId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "channel": { "type": "string", "enum": ["facebook", "instagram", "whatsapp"] },
+        "direction": { "type": "string", "enum": ["inbound", "outbound"] },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "aiAnalyzed": { "type": "boolean" },
+        "detectedOrderId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "conversationId",
+        "businessId",
+        "channel",
+        "direction",
+        "senderName",
+        "text",
+        "aiAnalyzed",
+        "createdAt"
+      ]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "A customer order extracted by Ollama local AI or confirmed manually from an omnichannel conversation.",
+      "type": "object",
+      "properties": {
+        "businessId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "conversationId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "channel": { "type": "string", "enum": ["facebook", "instagram", "whatsapp"] },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "customerPhone": { "type": "string", "maxLength": 40 },
+        "city": { "type": "string", "maxLength": 80 },
+        "address": { "type": "string", "maxLength": 240 },
+        "items": { "type": "array" },
+        "totalAmount": { "type": "number" },
+        "currency": { "type": "string", "enum": ["EUR", "ALL", "MKD", "USD"] },
+        "status": { "type": "string", "enum": ["detected", "confirmed", "shipped", "delivered", "cancelled"] },
+        "aiModel": { "type": "string", "maxLength": 80 },
+        "aiConfidence": { "type": "number" },
+        "aiSource": { "type": "string", "enum": ["ollama", "local-fallback", "manual"] },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "businessId",
+        "conversationId",
+        "channel",
+        "customerName",
+        "items",
+        "totalAmount",
+        "currency",
+        "status",
+        "aiModel",
+        "aiConfidence",
+        "aiSource",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AiUsageLog": {
+      "title": "AiUsageLog",
+      "description": "Audit log record of an Ollama or local fallback order-detection inference.",
+      "type": "object",
+      "properties": {
+        "businessId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "conversationId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "channel": { "type": "string", "enum": ["facebook", "instagram", "whatsapp"] },
+        "model": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "source": { "type": "string", "enum": ["ollama", "local-fallback"] },
+        "tokensUsed": { "type": "number" },
+        "latencyMs": { "type": "number" },
+        "isOrder": { "type": "boolean" },
+        "confidence": { "type": "number" },
+        "snippet": { "type": "string", "maxLength": 180 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "businessId",
+        "conversationId",
+        "channel",
+        "model",
+        "source",
+        "tokensUsed",
+        "latencyMs",
+        "isOrder",
+        "confidence",
+        "snippet",
+        "createdAt"
+      ]
+    },
+    "Plan": {
+      "title": "Plan",
+      "description": "Editable SaaS subscription plan preset managed exclusively by Super Admin.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "enum": ["Baze", "Pro", "Ndërmarrje"] },
+        "monthlyPriceEur": { "type": "number" },
+        "orderLimit": { "type": "number" },
+        "aiRequestLimit": { "type": "number" },
+        "aiTokenLimit": { "type": "number" },
+        "description": { "type": "string", "maxLength": 240 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "name",
+        "monthlyPriceEur",
+        "orderLimit",
+        "aiRequestLimit",
+        "aiTokenLimit",
+        "description",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "PushToken": {
+      "title": "PushToken",
+      "description": "FCM or Expo push notification token registered for a business owner's web browser or mobile device.",
+      "type": "object",
+      "properties": {
+        "businessId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerEmail": { "type": "string", "format": "email", "maxLength": 160, "pattern": "^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$" },
+        "token": { "type": "string", "minLength": 10, "maxLength": 512 },
+        "platform": { "type": "string", "enum": ["web", "ios", "android"] },
+        "provider": { "type": "string", "enum": ["fcm", "expo"] },
+        "deviceLabel": { "type": "string", "maxLength": 120 },
+        "enabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "businessId",
+        "userId",
+        "ownerEmail",
+        "token",
+        "platform",
+        "provider",
+        "enabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "A catalog product managed by a business with price, photo, and currency (ALL, EUR, or MKD).",
+      "type": "object",
+      "properties": {
+        "businessId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 500 },
+        "category": { "type": "string", "maxLength": 80 },
+        "sku": { "type": "string", "maxLength": 60 },
+        "price": { "type": "number" },
+        "currency": { "type": "string", "enum": ["ALL", "EUR", "MKD"] },
+        "imageUrl": { "type": "string", "maxLength": 200000 },
+        "inStock": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "businessId",
+        "name",
+        "price",
+        "currency",
+        "inStock",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/Business" },
+      "description": "Super Admin role registry documents."
+    },
+    "/plans/{planId}": {
+      "schema": { "$ref": "#/entities/Plan" },
+      "description": "Editable SaaS plan definitions managed exclusively by Super Admin."
+    },
+    "/businesses/{businessId}": {
+      "schema": { "$ref": "#/entities/Business" },
+      "description": "Business tenants managed exclusively by Super Admin (no public registration)."
+    },
+    "/businesses/{businessId}/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "Unified Facebook, Instagram, and WhatsApp conversations per business."
+    },
+    "/businesses/{businessId}/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/Message" },
+      "description": "Individual inbound and outbound chat messages inside a conversation."
+    },
+    "/businesses/{businessId}/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Orders extracted by Ollama or confirmed by the business operator."
+    },
+    "/businesses/{businessId}/aiLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AiUsageLog" },
+      "description": "AI usage logs recording model, tokens, latency, and detection result."
+    },
+    "/businesses/{businessId}/pushTokens/{tokenId}": {
+      "schema": { "$ref": "#/entities/PushToken" },
+      "description": "Registered FCM/Expo push notification device tokens for a business."
+    },
+    "/businesses/{businessId}/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Business product catalog with photo, price, and currency (ALL, EUR, MKD)."
+    }
+  }
+}

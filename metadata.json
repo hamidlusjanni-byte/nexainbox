@@ -1,0 +1,6 @@
+{
+  "name": "Kuvend",
+  "description": "Platformë e unifikuar mesazhesh biznesi për Facebook, Instagram dhe WhatsApp me zbulim automatik të porosive përmes Ollama dhe kontroll abonimesh vetëm nga Super Admin.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

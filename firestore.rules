@@ -1,0 +1,529 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true && request.auth.token.email is string;
+    }
+
+    function userEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function isSuperAdmin() {
+      return isVerified() && (
+        userEmail() == 'fniki0714@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function businessDoc(businessId) {
+      return get(/databases/$(database)/documents/businesses/$(businessId)).data;
+    }
+
+    function isBusinessOwner(businessId) {
+      return isVerified() &&
+        exists(/databases/$(database)/documents/businesses/$(businessId)) &&
+        businessDoc(businessId).ownerEmail == userEmail();
+    }
+
+    function isBusinessAccess(businessId) {
+      return isSuperAdmin() || isBusinessOwner(businessId);
+    }
+
+    function isBusinessActive(businessId) {
+      let data = businessDoc(businessId);
+      return data.subscriptionStatus == 'active' || data.subscriptionStatus == 'trial';
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.size() >= 5 && email.size() <= 160 &&
+        email.matches('^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$');
+    }
+
+    function isValidChannel(channel) {
+      return channel is string && channel in ['facebook', 'instagram', 'whatsapp'];
+    }
+
+    function isValidOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidBusiness(data) {
+      return data.keys().hasAll([
+        'name', 'ownerEmail', 'ownerName', 'planName', 'subscriptionStatus',
+        'monthlyPriceEur', 'orderLimit', 'ordersUsed', 'aiRequestLimit',
+        'aiRequestsUsed', 'aiTokenLimit', 'aiTokensUsed', 'expiresAt',
+        'ollamaModel', 'autoDetectEnabled', 'facebookEnabled',
+        'instagramEnabled', 'whatsappEnabled', 'createdBy', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'name', 'category', 'city', 'ownerEmail', 'ownerName', 'planName',
+        'subscriptionStatus', 'monthlyPriceEur', 'orderLimit', 'ordersUsed',
+        'aiRequestLimit', 'aiRequestsUsed', 'aiTokenLimit', 'aiTokensUsed',
+        'expiresAt', 'ollamaModel', 'autoDetectEnabled', 'facebookEnabled',
+        'instagramEnabled', 'whatsappEnabled', 'facebookPageName', 'facebookPageId',
+        'instagramHandle', 'instagramAccountId', 'whatsappNumber', 'whatsappPhoneNumberId',
+        'createdBy', 'createdAt', 'updatedAt'
+      ]) &&
+      data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+      isValidOptionalString(data, 'category', 80) &&
+      isValidOptionalString(data, 'city', 80) &&
+      isValidEmail(data.ownerEmail) &&
+      data.ownerName is string && data.ownerName.size() >= 2 && data.ownerName.size() <= 120 &&
+      data.planName is string && data.planName in ['Baze', 'Pro', 'Ndërmarrje'] &&
+      data.subscriptionStatus is string && data.subscriptionStatus in ['active', 'trial', 'paused', 'expired'] &&
+      data.monthlyPriceEur is number && data.monthlyPriceEur >= 0 && data.monthlyPriceEur <= 100000 &&
+      data.orderLimit is number && data.orderLimit >= 0 && data.orderLimit <= 1000000 &&
+      data.ordersUsed is number && data.ordersUsed >= 0 && data.ordersUsed <= 1000000 &&
+      data.aiRequestLimit is number && data.aiRequestLimit >= 0 && data.aiRequestLimit <= 10000000 &&
+      data.aiRequestsUsed is number && data.aiRequestsUsed >= 0 && data.aiRequestsUsed <= 10000000 &&
+      data.aiTokenLimit is number && data.aiTokenLimit >= 0 && data.aiTokenLimit <= 1000000000 &&
+      data.aiTokensUsed is number && data.aiTokensUsed >= 0 && data.aiTokensUsed <= 1000000000 &&
+      data.expiresAt is string && data.expiresAt.size() >= 4 && data.expiresAt.size() <= 40 &&
+      data.ollamaModel is string && data.ollamaModel.size() >= 1 && data.ollamaModel.size() <= 80 &&
+      data.ollamaModel.matches('^[a-zA-Z0-9._:/\\-]+$') &&
+      data.autoDetectEnabled is bool &&
+      data.facebookEnabled is bool &&
+      data.instagramEnabled is bool &&
+      data.whatsappEnabled is bool &&
+      isValidOptionalString(data, 'facebookPageName', 120) &&
+      isValidOptionalString(data, 'facebookPageId', 80) &&
+      isValidOptionalString(data, 'instagramHandle', 120) &&
+      isValidOptionalString(data, 'instagramAccountId', 80) &&
+      isValidOptionalString(data, 'whatsappNumber', 40) &&
+      isValidOptionalString(data, 'whatsappPhoneNumberId', 80) &&
+      isValidId(data.createdBy) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidConversation(data, businessId) {
+      return data.keys().hasAll([
+        'businessId', 'channel', 'customerName', 'customerHandle',
+        'lastMessage', 'unreadCount', 'status', 'hasDetectedOrder',
+        'lastMessageAt', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'businessId', 'channel', 'customerName', 'customerHandle',
+        'lastMessage', 'unreadCount', 'status', 'hasDetectedOrder',
+        'lastMessageAt', 'createdAt'
+      ]) &&
+      data.businessId == businessId &&
+      isValidChannel(data.channel) &&
+      data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120 &&
+      data.customerHandle is string && data.customerHandle.size() >= 1 && data.customerHandle.size() <= 120 &&
+      data.lastMessage is string && data.lastMessage.size() <= 500 &&
+      data.unreadCount is number && data.unreadCount >= 0 && data.unreadCount <= 10000 &&
+      data.status is string && data.status in ['open', 'ordered', 'closed'] &&
+      data.hasDetectedOrder is bool &&
+      data.lastMessageAt is timestamp &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidMessage(data, businessId, conversationId) {
+      return data.keys().hasAll([
+        'conversationId', 'businessId', 'channel', 'direction',
+        'senderName', 'text', 'aiAnalyzed', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'conversationId', 'businessId', 'channel', 'direction',
+        'senderName', 'text', 'aiAnalyzed', 'detectedOrderId', 'createdAt'
+      ]) &&
+      data.businessId == businessId &&
+      data.conversationId == conversationId &&
+      isValidChannel(data.channel) &&
+      data.direction is string && data.direction in ['inbound', 'outbound'] &&
+      data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 120 &&
+      data.text is string && data.text.size() >= 1 && data.text.size() <= 2000 &&
+      data.aiAnalyzed is bool &&
+      isValidOptionalString(data, 'detectedOrderId', 128) &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidOrder(data, businessId) {
+      return data.keys().hasAll([
+        'businessId', 'conversationId', 'channel', 'customerName',
+        'items', 'totalAmount', 'currency', 'status', 'aiModel',
+        'aiConfidence', 'aiSource', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'businessId', 'conversationId', 'channel', 'customerName',
+        'customerPhone', 'city', 'address', 'items', 'totalAmount',
+        'currency', 'status', 'aiModel', 'aiConfidence', 'aiSource',
+        'notes', 'createdAt', 'updatedAt'
+      ]) &&
+      data.businessId == businessId &&
+      isValidId(data.conversationId) &&
+      isValidChannel(data.channel) &&
+      data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120 &&
+      isValidOptionalString(data, 'customerPhone', 40) &&
+      isValidOptionalString(data, 'city', 80) &&
+      isValidOptionalString(data, 'address', 240) &&
+      data.items is list && data.items.size() >= 1 && data.items.size() <= 20 &&
+      data.items[0] is map &&
+      data.totalAmount is number && data.totalAmount >= 0 && data.totalAmount <= 100000000 &&
+      data.currency is string && data.currency in ['EUR', 'ALL', 'MKD', 'USD'] &&
+      data.status is string && data.status in ['detected', 'confirmed', 'shipped', 'delivered', 'cancelled'] &&
+      data.aiModel is string && data.aiModel.size() >= 1 && data.aiModel.size() <= 80 &&
+      data.aiConfidence is number && data.aiConfidence >= 0 && data.aiConfidence <= 100 &&
+      data.aiSource is string && data.aiSource in ['ollama', 'local-fallback', 'manual'] &&
+      isValidOptionalString(data, 'notes', 500) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidAiLog(data, businessId) {
+      return data.keys().hasAll([
+        'businessId', 'conversationId', 'channel', 'model', 'source',
+        'tokensUsed', 'latencyMs', 'isOrder', 'confidence', 'snippet', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'businessId', 'conversationId', 'channel', 'model', 'source',
+        'tokensUsed', 'latencyMs', 'isOrder', 'confidence', 'snippet', 'createdAt'
+      ]) &&
+      data.businessId == businessId &&
+      isValidId(data.conversationId) &&
+      isValidChannel(data.channel) &&
+      data.model is string && data.model.size() >= 1 && data.model.size() <= 80 &&
+      data.source is string && data.source in ['ollama', 'local-fallback'] &&
+      data.tokensUsed is number && data.tokensUsed >= 0 && data.tokensUsed <= 50000 &&
+      data.latencyMs is number && data.latencyMs >= 0 && data.latencyMs <= 300000 &&
+      data.isOrder is bool &&
+      data.confidence is number && data.confidence >= 0 && data.confidence <= 100 &&
+      data.snippet is string && data.snippet.size() <= 180 &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidPlan(data) {
+      return data.keys().hasAll([
+        'name', 'monthlyPriceEur', 'orderLimit', 'aiRequestLimit',
+        'aiTokenLimit', 'description', 'updatedBy', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'name', 'monthlyPriceEur', 'orderLimit', 'aiRequestLimit',
+        'aiTokenLimit', 'description', 'updatedBy', 'updatedAt'
+      ]) &&
+      data.name is string && data.name in ['Baze', 'Pro', 'Ndërmarrje'] &&
+      data.monthlyPriceEur is number && data.monthlyPriceEur >= 0 && data.monthlyPriceEur <= 100000 &&
+      data.orderLimit is number && data.orderLimit >= 0 && data.orderLimit <= 1000000 &&
+      data.aiRequestLimit is number && data.aiRequestLimit >= 0 && data.aiRequestLimit <= 10000000 &&
+      data.aiTokenLimit is number && data.aiTokenLimit >= 0 && data.aiTokenLimit <= 1000000000 &&
+      data.description is string && data.description.size() <= 240 &&
+      isValidId(data.updatedBy) &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidPushToken(data, businessId) {
+      return data.keys().hasAll([
+        'businessId', 'userId', 'ownerEmail', 'token', 'platform',
+        'provider', 'enabled', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'businessId', 'userId', 'ownerEmail', 'token', 'platform',
+        'provider', 'deviceLabel', 'enabled', 'createdAt', 'updatedAt'
+      ]) &&
+      data.businessId == businessId &&
+      isValidId(data.userId) &&
+      isValidEmail(data.ownerEmail) &&
+      data.token is string && data.token.size() >= 10 && data.token.size() <= 512 &&
+      data.platform is string && data.platform in ['web', 'ios', 'android'] &&
+      data.provider is string && data.provider in ['fcm', 'expo'] &&
+      isValidOptionalString(data, 'deviceLabel', 120) &&
+      data.enabled is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidProductImageUrl(data) {
+      return !('imageUrl' in data) || (
+        data.imageUrl is string &&
+        data.imageUrl.size() <= 200000 &&
+        (
+          data.imageUrl == '' ||
+          (data.imageUrl.size() >= 8 && data.imageUrl[0:8] == 'https://') ||
+          (data.imageUrl.size() >= 7 && data.imageUrl[0:7] == 'http://') ||
+          (data.imageUrl.size() >= 22 && data.imageUrl[0:11] == 'data:image/')
+        )
+      );
+    }
+
+    function isValidProduct(data, businessId) {
+      return data.keys().hasAll([
+        'businessId', 'name', 'price', 'currency', 'inStock', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'businessId', 'name', 'description', 'category', 'sku',
+        'price', 'currency', 'imageUrl', 'inStock', 'createdAt', 'updatedAt'
+      ]) &&
+      data.businessId == businessId &&
+      data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+      isValidOptionalString(data, 'description', 500) &&
+      isValidOptionalString(data, 'category', 80) &&
+      isValidOptionalString(data, 'sku', 60) &&
+      data.price is number && data.price >= 0 && data.price <= 100000000 &&
+      data.currency is string && data.currency in ['ALL', 'EUR', 'MKD'] &&
+      isValidProductImageUrl(data) &&
+      data.inStock is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // Super Admin registry
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && isSignedIn() && (request.auth.uid == uid || isSuperAdmin());
+      allow list: if isSuperAdmin();
+      allow create, update, delete: if isValidId(uid) && isSuperAdmin();
+    }
+
+    // Editable SaaS subscription plans (managed strictly by Super Admin)
+    match /plans/{planId} {
+      allow get: if isValidId(planId) && isVerified();
+      allow list: if isVerified();
+      allow create, update: if isValidId(planId) && isSuperAdmin() &&
+        isValidPlan(incoming()) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(planId) && isSuperAdmin();
+    }
+
+    // Businesses (No public registration: create/delete/subscription edits ONLY by Super Admin)
+    match /businesses/{businessId} {
+      allow get: if isValidId(businessId) && isVerified() && (isSuperAdmin() || existing().ownerEmail == userEmail());
+      allow list: if isVerified() && (isSuperAdmin() || resource.data.ownerEmail == userEmail());
+      allow create: if isValidId(businessId) && isSuperAdmin() &&
+        isValidBusiness(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(businessId) && isVerified() &&
+        isValidBusiness(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isSuperAdmin() ||
+          (
+            existing().ownerEmail == userEmail() &&
+            incoming().ownerEmail == existing().ownerEmail &&
+            incoming().planName == existing().planName &&
+            incoming().subscriptionStatus == existing().subscriptionStatus &&
+            incoming().monthlyPriceEur == existing().monthlyPriceEur &&
+            incoming().orderLimit == existing().orderLimit &&
+            incoming().aiRequestLimit == existing().aiRequestLimit &&
+            incoming().aiTokenLimit == existing().aiTokenLimit &&
+            incoming().expiresAt == existing().expiresAt &&
+            (
+              // Action: Update Ollama preferences only (Meta Business connections managed strictly by Super Admin)
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'ollamaModel', 'autoDetectEnabled', 'updatedAt'
+              ]) ||
+              // Action: Increment order counter within active plan limit
+              (
+                (existing().subscriptionStatus == 'active' || existing().subscriptionStatus == 'trial') &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['ordersUsed', 'updatedAt']) &&
+                incoming().ordersUsed == existing().ordersUsed + 1 &&
+                incoming().ordersUsed <= existing().orderLimit
+              ) ||
+              // Action: Increment AI usage counters within active plan limit
+              (
+                (existing().subscriptionStatus == 'active' || existing().subscriptionStatus == 'trial') &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['aiRequestsUsed', 'aiTokensUsed', 'updatedAt']) &&
+                incoming().aiRequestsUsed == existing().aiRequestsUsed + 1 &&
+                incoming().aiRequestsUsed <= existing().aiRequestLimit &&
+                incoming().aiTokensUsed >= existing().aiTokensUsed &&
+                incoming().aiTokensUsed <= existing().aiTokensUsed + 10000 &&
+                incoming().aiTokensUsed <= existing().aiTokenLimit
+              )
+            )
+          )
+        );
+      allow delete: if isValidId(businessId) && isSuperAdmin();
+
+      // Omnichannel Conversations
+      match /conversations/{conversationId} {
+        allow get: if isValidId(businessId) && isValidId(conversationId) && isBusinessAccess(businessId);
+        allow list: if isBusinessAccess(businessId);
+        allow create: if isValidId(businessId) && isValidId(conversationId) && isVerified() &&
+          isValidConversation(incoming(), businessId) &&
+          incoming().createdAt == request.time &&
+          incoming().lastMessageAt == request.time &&
+          isBusinessAccess(businessId) &&
+          (isSuperAdmin() || isBusinessActive(businessId));
+        allow update: if isValidId(businessId) && isValidId(conversationId) && isVerified() &&
+          isValidConversation(incoming(), businessId) &&
+          incoming().businessId == existing().businessId &&
+          incoming().createdAt == existing().createdAt &&
+          isBusinessAccess(businessId) &&
+          (
+            isSuperAdmin() ||
+            (
+              isBusinessActive(businessId) &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'lastMessage', 'unreadCount', 'status', 'hasDetectedOrder', 'lastMessageAt'
+              ])
+            )
+          );
+        allow delete: if isValidId(businessId) && isValidId(conversationId) && isSuperAdmin();
+
+        // Messages inside a conversation
+        match /messages/{messageId} {
+          allow get: if isValidId(businessId) && isValidId(conversationId) && isValidId(messageId) && isBusinessAccess(businessId);
+          allow list: if isBusinessAccess(businessId);
+          allow create: if isValidId(businessId) && isValidId(conversationId) && isValidId(messageId) && isVerified() &&
+            isValidMessage(incoming(), businessId, conversationId) &&
+            incoming().createdAt == request.time &&
+            isBusinessAccess(businessId) &&
+            (isSuperAdmin() || isBusinessActive(businessId)) &&
+            (
+              exists(/databases/$(database)/documents/businesses/$(businessId)/conversations/$(conversationId)) ||
+              existsAfter(/databases/$(database)/documents/businesses/$(businessId)/conversations/$(conversationId))
+            );
+          allow update: if isValidId(businessId) && isValidId(conversationId) && isValidId(messageId) && isVerified() &&
+            isValidMessage(incoming(), businessId, conversationId) &&
+            incoming().businessId == existing().businessId &&
+            incoming().conversationId == existing().conversationId &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().text == existing().text &&
+            isBusinessAccess(businessId) &&
+            (
+              isSuperAdmin() ||
+              incoming().diff(existing()).affectedKeys().hasOnly(['aiAnalyzed', 'detectedOrderId'])
+            );
+          allow delete: if isValidId(businessId) && isValidId(conversationId) && isValidId(messageId) && isSuperAdmin();
+        }
+      }
+
+      // Orders
+      match /orders/{orderId} {
+        allow get: if isValidId(businessId) && isValidId(orderId) && isBusinessAccess(businessId);
+        allow list: if isBusinessAccess(businessId);
+        allow create: if isValidId(businessId) && isValidId(orderId) && isVerified() &&
+          isValidOrder(incoming(), businessId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isBusinessAccess(businessId) &&
+          (isSuperAdmin() || isBusinessActive(businessId)) &&
+          (
+            exists(/databases/$(database)/documents/businesses/$(businessId)/conversations/$(incoming().conversationId)) ||
+            existsAfter(/databases/$(database)/documents/businesses/$(businessId)/conversations/$(incoming().conversationId))
+          );
+        allow update: if isValidId(businessId) && isValidId(orderId) && isVerified() &&
+          isValidOrder(incoming(), businessId) &&
+          incoming().businessId == existing().businessId &&
+          incoming().conversationId == existing().conversationId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          isBusinessAccess(businessId) &&
+          (
+            isSuperAdmin() ||
+            (
+              isBusinessActive(businessId) &&
+              !(existing().status in ['delivered', 'cancelled']) &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'customerName', 'customerPhone', 'city', 'address',
+                'items', 'totalAmount', 'currency', 'status', 'notes', 'updatedAt'
+              ])
+            )
+          );
+        allow delete: if isValidId(businessId) && isValidId(orderId) && isSuperAdmin();
+      }
+
+      // AI Usage Logs (append-only audit trail for business owners)
+      match /aiLogs/{logId} {
+        allow get: if isValidId(businessId) && isValidId(logId) && isBusinessAccess(businessId);
+        allow list: if isBusinessAccess(businessId);
+        allow create: if isValidId(businessId) && isValidId(logId) && isVerified() &&
+          isValidAiLog(incoming(), businessId) &&
+          incoming().createdAt == request.time &&
+          isBusinessAccess(businessId) &&
+          (isSuperAdmin() || isBusinessActive(businessId));
+        allow update, delete: if isValidId(businessId) && isValidId(logId) && isSuperAdmin();
+      }
+
+      // Push notification tokens (FCM / Expo) registered by business owners for web & mobile
+      match /pushTokens/{tokenId} {
+        allow get: if isValidId(businessId) && isValidId(tokenId) && isBusinessAccess(businessId);
+        allow list: if isBusinessAccess(businessId);
+        allow create: if isValidId(businessId) && isValidId(tokenId) && isVerified() &&
+          isValidPushToken(incoming(), businessId) &&
+          incoming().userId == request.auth.uid &&
+          incoming().ownerEmail == userEmail() &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isBusinessAccess(businessId);
+        allow update: if isValidId(businessId) && isValidId(tokenId) && isVerified() &&
+          isValidPushToken(incoming(), businessId) &&
+          incoming().businessId == existing().businessId &&
+          incoming().userId == existing().userId &&
+          incoming().ownerEmail == existing().ownerEmail &&
+          incoming().token == existing().token &&
+          incoming().platform == existing().platform &&
+          incoming().provider == existing().provider &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          isBusinessAccess(businessId) &&
+          (
+            isSuperAdmin() ||
+            (
+              existing().ownerEmail == userEmail() &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['enabled', 'deviceLabel', 'updatedAt'])
+            )
+          );
+        allow delete: if isValidId(businessId) && isValidId(tokenId) && isBusinessAccess(businessId);
+      }
+
+      // Business Product Catalog (ALL, EUR, MKD with photo and price)
+      match /products/{productId} {
+        allow get: if isValidId(businessId) && isValidId(productId) && isBusinessAccess(businessId);
+        allow list: if isBusinessAccess(businessId);
+        allow create: if isValidId(businessId) && isValidId(productId) && isVerified() &&
+          isValidProduct(incoming(), businessId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isBusinessAccess(businessId) &&
+          (isSuperAdmin() || isBusinessActive(businessId));
+        allow update: if isValidId(businessId) && isValidId(productId) && isVerified() &&
+          isValidProduct(incoming(), businessId) &&
+          incoming().businessId == existing().businessId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          isBusinessAccess(businessId) &&
+          (
+            isSuperAdmin() ||
+            (
+              isBusinessActive(businessId) &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'name', 'description', 'category', 'sku', 'price', 'currency',
+                'imageUrl', 'inStock', 'updatedAt'
+              ])
+            )
+          );
+        allow delete: if isValidId(businessId) && isValidId(productId) && isVerified() &&
+          isBusinessAccess(businessId) &&
+          (isSuperAdmin() || isBusinessActive(businessId));
+      }
+    }
+  }
+}

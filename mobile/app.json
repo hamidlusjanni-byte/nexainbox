@@ -1,0 +1,41 @@
+{
+  "expo": {
+    "name": "Kuvend Biznes",
+    "slug": "kuvend-biznes",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#F6F7F9",
+    "splash": {
+      "resizeMode": "contain",
+      "backgroundColor": "#0F6A4A"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.kuvend.business",
+      "infoPlist": {
+        "UIBackgroundModes": ["remote-notification"]
+      }
+    },
+    "android": {
+      "package": "com.kuvend.business",
+      "permissions": ["POST_NOTIFICATIONS"],
+      "adaptiveIcon": {
+        "backgroundColor": "#0F6A4A"
+      }
+    },
+    "notification": {
+      "color": "#0F6A4A",
+      "androidMode": "default"
+    },
+    "plugins": [
+      [
+        "expo-notifications",
+        {
+          "color": "#0F6A4A",
+          "defaultChannel": "kuvend-orders"
+        }
+      ]
+    ]
+  }
+}
